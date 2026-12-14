@@ -543,7 +543,164 @@ function renderHistory(){
  const measurements=[...data.measurements]
   .sort((a,b)=>a.date.localeCompare(b.date));
 
- 
+ function getChange(key,unit){
+  const valid=measurements.filter(m=>
+   m[key]!==null&&m[key]!==undefined&&
+   Number.isFinite(Number(m[key]))
+  );
+
+  if(valid.length===0)return 'Sin datos';
+
+  const first=Number(valid[0][key]);
+  const last=Number(valid[valid.length-1][key]);
+
+  if(valid.length===1){
+   return last.toFixed(1)+' '+unit+' · primera medición';
+  }
+
+  const diff=last-first;
+  const sign=diff>0?'+':'';
+
+  return sign+diff.toFixed(1)+' '+unit;
+ }
+
+ const firstWeight=measurements.find(m=>m.weight!=null);
+ const lastWeight=[...measurements].reverse()
+  .find(m=>m.weight!=null);
+
+ let weightPercent='Sin datos';
+
+ if(firstWeight&&lastWeight){
+  if(firstWeight===lastWeight){
+   weightPercent='Primera medición';
+  }else{
+   const first=Number(firstWeight.weight);
+   const last=Number(lastWeight.weight);
+
+   weightPercent=first!==0
+    ?(((last-first)/first)*100).toFixed(1)+'%'
+    :'—';
+  }
+ }
+
+ const totalSets=data.sessions.reduce((total,s)=>
+  total+s.sets.reduce((n,e)=>
+   n+e.rows.filter(r=>r.done).length,0),0);
+
+ const statsHtml=`
+ <div class="record" style="margin-bottom:20px">
+  <div class="section-title">Resumen de tu evolución</div>
+
+  <div class="row between" style="margin:14px 0">
+   <div>
+    <div class="small muted">Entrenamientos</div>
+    <b>${data.sessions.length}</b>
+   </div>
+   <div>
+    <div class="small muted">Series completadas</div>
+    <b>${totalSets}</b>
+   </div>
+   <div>
+    <div class="small muted">Récords personales</div>
+    <b>${recordRows.length}</b>
+   </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="row between" style="margin-top:12px">
+   <div>
+    <div class="small muted">Cambio de peso</div>
+    <b>${getChange('weight','kg')}</b>
+    <div class="small muted">${weightPercent}</div>
+   </div>
+
+   <div>
+    <div class="small muted">Cambio de cintura</div>
+    <b>${getChange('waist','cm')}</b>
+   </div>
+  </div>
+ </div>
+ `;
+
+ const recordsHtml=`
+ <div style="margin-bottom:20px">
+  <div class="section-title" style="margin-top:5px">
+   🏆 Récords personales
+  </div>
+
+  ${recordRows.length
+   ?recordRows.sort((a,b)=>a.name.localeCompare(b.name))
+    .map(r=>`
+     <div class="record row between">
+      <div>
+       <b>${escapeHtml(r.name)}</b>
+       <div class="small muted">
+        ${r.reps} repeticiones ·
+        ${new Date(r.date).toLocaleDateString('es-ES')}
+       </div>
+      </div>
+      <b style="color:var(--lime)">
+       ${r.weight} kg
+      </b>
+     </div>
+    `).join('')
+   :'<div class="empty">Completa entrenamientos para registrar tus récords.</div>'
+  }
+ </div>
+ <div class="section-title">Historial de sesiones</div>
+ `;
+
+ const sessionsHtml=data.sessions.length
+ ?[...data.sessions].reverse().map(s=>{
+   const completed=s.sets.reduce(
+    (n,e)=>n+e.rows.filter(r=>r.done).length,0
+   );
+
+   return `
+   <div class="record">
+    <div class="row between">
+     <b>${escapeHtml(days[s.day].name)}</b>
+     <span class="small muted">
+      ${new Date(s.date).toLocaleDateString('es-ES')}
+     </span>
+    </div>
+
+    <div class="small muted">
+     ${completed} series completadas
+    </div>
+
+    <button class="btn-secondary"
+     style="margin-top:10px;width:100%;font-size:13px"
+     onclick="
+      const p=this.nextElementSibling;
+      p.classList.toggle('hidden');
+      this.textContent=p.classList.contains('hidden')
+       ?'Ver detalles':'Ocultar detalles';
+     ">
+     Ver detalles
+    </button>
+
+    <div class="hidden" style="margin-top:12px">
+     ${s.sets.map(e=>`
+      <div class="exercise">
+       <b>${escapeHtml(e.name)}</b>
+       ${e.rows.filter(r=>r.done).map(r=>`
+        <div class="small muted" style="margin-top:6px">
+         Serie ${r.number}: ${r.weight||'—'} kg ×
+         ${r.reps||'—'} reps
+         ${r.rir!==''?' · RIR '+r.rir:''}
+        </div>
+       `).join('')}
+      </div>
+     `).join('')}
+    </div>
+   </div>`;
+  }).join('')
+ :'<div class="empty">Tus entrenamientos aparecerán aquí.</div>';
+
+ list.innerHTML=statsHtml+recordsHtml+sessionsHtml;
+}
 function getChange(key,unit){
   const valid=measurements.filter(m=>
    m[key]!==null&&m[key]!==undefined&&
