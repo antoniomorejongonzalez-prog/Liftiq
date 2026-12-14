@@ -1,0 +1,17 @@
+{
+  "name": "LiftIQ · Tu progreso",
+  "short_name": "LiftIQ",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d100e",
+  "theme_color": "#101311",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
