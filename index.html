@@ -44,6 +44,21 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}input,se
  <div class="section-title">Tu plan</div>
  <div class="card" id="nextWorkout"></div>
  <div class="notice">Progresión doble: primero suma repeticiones dentro del rango. Cuando completes todas las series en el máximo con buena técnica, aumenta el peso un 2,5–5%.</div>
+ 
+<div class="card hidden" id="restTimer">
+ <div class="eyebrow">DESCANSO ENTRE SERIES</div>
+ <div id="restTime" style="font-size:42px;font-weight:850;text-align:center;color:var(--lime);padding:12px">
+  01:30
+ </div>
+ <div id="restMessage" class="small muted" style="text-align:center">
+  Recupera antes de la siguiente serie
+ </div>
+ <div class="grid2" style="margin-top:14px">
+  <button class="btn-secondary" onclick="addRestTime(30)">+30 segundos</button>
+  <button class="btn-secondary" onclick="stopRestTimer()">Saltar descanso</button>
+ </div>
+</div>
+
 </section>
 <section id="train" class="screen">
  <div class="section-title">Entrenamiento</div><p class="muted small">Elige una sesión. Registra cada serie y guarda tus marcas en este iPhone.</p>
@@ -113,6 +128,62 @@ const days=[
 ];
 const weekdays=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 let data=load(), selectedDay=0, session=data.activeSession||null;
+
+let restInterval=null;
+let restEnd=0;
+
+function restSeconds(ei){
+ const rest=days[session.day].items[ei][3];
+ const match=rest.match(/(\d+)(?:-(\d+))?\s*(min|s)/i);
+ if(!match)return 90;
+
+ const amount=Number(match[2]||match[1]);
+ return amount*(match[3].toLowerCase()==='min'?60:1);
+}
+
+function startRestTimer(ei){
+ clearInterval(restInterval);
+
+ const seconds=restSeconds(ei);
+ restEnd=Date.now()+seconds*1000;
+
+ document.getElementById('restTimer').classList.remove('hidden');
+ document.getElementById('restMessage').textContent=
+  'Recupera antes de la siguiente serie';
+
+ tickRestTimer();
+ restInterval=setInterval(tickRestTimer,250);
+}
+
+function tickRestTimer(){
+ const remaining=Math.max(0,Math.ceil((restEnd-Date.now())/1000));
+ const min=String(Math.floor(remaining/60)).padStart(2,'0');
+ const sec=String(remaining%60).padStart(2,'0');
+
+ document.getElementById('restTime').textContent=min+':'+sec;
+
+ if(remaining===0){
+  clearInterval(restInterval);
+  restInterval=null;
+  document.getElementById('restMessage').textContent=
+   '¡Descanso terminado! Puedes continuar.';
+  toast('¡Descanso terminado!');
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);
+ }
+}
+
+function addRestTime(seconds){
+ if(!restInterval)return;
+ restEnd+=seconds*1000;
+ tickRestTimer();
+}
+
+function stopRestTimer(){
+ clearInterval(restInterval);
+ restInterval=null;
+ document.getElementById('restTimer').classList.add('hidden');
+}
+
 function fresh(){return {settings:{startDate:new Date().toISOString().slice(0,10),goal:'Definición y recomposición',height:178,startWeight:73,targetWeight:71,trainingDays:[1,3,5],timer:true},measurements:[],sessions:[],activeSession:null,overrides:{}}}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||fresh()}catch{return fresh()}}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));renderHome()}
@@ -236,7 +307,17 @@ function renderSession(){
   }).join('');
 }
 
-function updateSet(ei,ri,k,v){session.sets[ei].rows[ri][k]=k==='done'?v:v;data.activeSession=session;localStorage.setItem(KEY,JSON.stringify(data))}
+
+function updateSet(ei,ri,k,v){
+ session.sets[ei].rows[ri][k]=v;
+ data.activeSession=session;
+ localStorage.setItem(KEY,JSON.stringify(data));
+
+ if(k==='done'&&v===true){
+  startRestTimer(ei);
+ }
+}
+
 function finishSession(){if(!session)return;let count=session.sets.reduce((n,e)=>n+e.rows.filter(r=>r.done).length,0);if(!count){alert('Marca al menos una serie como completada antes de finalizar.');return}session.completedAt=new Date().toISOString();data.sessions.push(session);data.activeSession=null;session=null;save();toast('Sesión guardada en este iPhone');show('history')}
 function addMeasurement(){let date=document.getElementById('measureDate').value,weight=document.getElementById('measureWeight').value,waist=document.getElementById('measureWaist').value;if(!date||(!weight&&!waist)){alert('Introduce fecha y al menos peso o cintura.');return}data.measurements.push({date,weight:weight?Number(weight):null,waist:waist?Number(waist):null});data.measurements.sort((a,b)=>a.date.localeCompare(b.date));save();document.getElementById('measureWeight').value='';document.getElementById('measureWaist').value='';renderMeasurements();toast('Medición guardada')}
 function renderMeasurements(){document.getElementById('measureDate').value=new Date().toISOString().slice(0,10);document.getElementById('measureHistory').innerHTML=data.measurements.length?[...data.measurements].reverse().map(m=>`<div class="record row between"><div><b>${new Date(m.date+'T00:00:00').toLocaleDateString('es-ES')}</b><div class="small muted">${m.weight!=null?'Peso: '+m.weight+' kg':'—'} · ${m.waist!=null?'Cintura: '+m.waist+' cm':'—'}</div></div></div>`).join(''):'<div class="empty">Todavía no hay mediciones.</div>'}
