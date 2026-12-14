@@ -130,7 +130,54 @@ function updateSet(ei,ri,k,v){session.sets[ei].rows[ri][k]=k==='done'?v:v;data.a
 function finishSession(){if(!session)return;let count=session.sets.reduce((n,e)=>n+e.rows.filter(r=>r.done).length,0);if(!count){alert('Marca al menos una serie como completada antes de finalizar.');return}session.completedAt=new Date().toISOString();data.sessions.push(session);data.activeSession=null;session=null;save();toast('Sesión guardada en este iPhone');show('history')}
 function addMeasurement(){let date=document.getElementById('measureDate').value,weight=document.getElementById('measureWeight').value,waist=document.getElementById('measureWaist').value;if(!date||(!weight&&!waist)){alert('Introduce fecha y al menos peso o cintura.');return}data.measurements.push({date,weight:weight?Number(weight):null,waist:waist?Number(waist):null});data.measurements.sort((a,b)=>a.date.localeCompare(b.date));save();document.getElementById('measureWeight').value='';document.getElementById('measureWaist').value='';renderMeasurements();toast('Medición guardada')}
 function renderMeasurements(){document.getElementById('measureDate').value=new Date().toISOString().slice(0,10);document.getElementById('measureHistory').innerHTML=data.measurements.length?[...data.measurements].reverse().map(m=>`<div class="record row between"><div><b>${new Date(m.date+'T00:00:00').toLocaleDateString('es-ES')}</b><div class="small muted">${m.weight!=null?'Peso: '+m.weight+' kg':'—'} · ${m.waist!=null?'Cintura: '+m.waist+' cm':'—'}</div></div></div>`).join(''):'<div class="empty">Todavía no hay mediciones.</div>'}
-function renderHistory(){document.getElementById('historyList').innerHTML=data.sessions.length?[...data.sessions].reverse().map(s=>`<div class="record"><div class="row between"><b>${days[s.day].name}</b><span class="small muted">${new Date(s.date).toLocaleDateString('es-ES')}</span></div><div class="small muted">${s.sets.reduce((n,e)=>n+e.rows.filter(r=>r.done).length,0)} series completadas</div>${s.sets.map(e=>`<div class="small" style="margin-top:5px">${escapeHtml(e.name)}: ${e.rows.filter(r=>r.done).map(r=>(r.weight||'—')+' kg × '+(r.reps||'—')).join(' · ')||'Sin series'}</div>`).join('')}</div>`).join(''):'<div class="empty">Tus entrenamientos completados aparecerán aquí.</div>'}
+
+function renderHistory(){
+ const list=document.getElementById('historyList');
+
+ list.innerHTML=data.sessions.length
+ ? [...data.sessions].reverse().map(s=>{
+   const completed=s.sets.reduce(
+     (n,e)=>n+e.rows.filter(r=>r.done).length,0
+   );
+
+   return `
+   <div class="record">
+    <div class="row between">
+     <b>${escapeHtml(days[s.day].name)}</b>
+     <span class="small muted">
+      ${new Date(s.date).toLocaleDateString('es-ES')}
+     </span>
+    </div>
+
+    <div class="small muted">
+     ${completed} series completadas
+    </div>
+
+    <button class="btn-secondary"
+      style="margin-top:10px;width:100%;font-size:13px"
+      onclick="this.nextElementSibling.classList.toggle('hidden');
+      this.textContent=this.textContent==='Ver detalles'?'Ocultar detalles':'Ver detalles'">
+      Ver detalles
+    </button>
+
+    <div class="hidden" style="margin-top:12px">
+     ${s.sets.map(e=>`
+      <div class="exercise">
+       <b>${escapeHtml(e.name)}</b>
+       ${e.rows.filter(r=>r.done).map(r=>`
+        <div class="small muted" style="margin-top:6px">
+         Serie ${r.number}: ${r.weight || '—'} kg × ${r.reps || '—'} reps
+         ${r.rir!=='' ? ' · RIR '+r.rir : ''}
+        </div>
+       `).join('') || '<div class="small muted">Sin series completadas</div>'}
+      </div>
+     `).join('')}
+    </div>
+   </div>`;
+ }).join('')
+ : '<div class="empty">Tus entrenamientos completados aparecerán aquí.</div>';
+}
+
 function renderSettings(){let s=data.settings;for(let [id,k] of [['startDate','startDate'],['goal','goal'],['height','height'],['startWeight','startWeight'],['targetWeight','targetWeight']])document.getElementById(id).value=s[k]??'';document.getElementById('timerEnabled').checked=!!s.timer;document.getElementById('weekdayChoices').innerHTML=weekdays.map((d,i)=>`<label class="row" style="gap:7px"><input type="checkbox" value="${i}" ${s.trainingDays.includes(i)?'checked':''}> ${d}</label>`).join('')}
 function saveSettings(){let s=data.settings;s.startDate=document.getElementById('startDate').value||s.startDate;s.goal=document.getElementById('goal').value;s.height=Number(document.getElementById('height').value)||null;s.startWeight=Number(document.getElementById('startWeight').value)||null;s.targetWeight=Number(document.getElementById('targetWeight').value)||null;s.timer=document.getElementById('timerEnabled').checked;s.trainingDays=[...document.querySelectorAll('#weekdayChoices input:checked')].map(x=>Number(x.value));save();toast('Ajustes guardados')}
 function exportBackup(){let blob=new Blob([JSON.stringify({app:'LiftIQ',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liftiq-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Copia de seguridad exportada')}
