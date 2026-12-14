@@ -191,7 +191,43 @@ function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style
 function show(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.screen===id));if(id==='home')renderHome();if(id==='train')renderRoutine();if(id==='progress')renderMeasurements();if(id==='history')renderHistory();if(id==='settings')renderSettings();if(id==='session')renderSession()}
 function phaseFor(d){if(d<=21)return ['PROGRESIÓN','Construye consistencia y aumenta repeticiones.'];if(d<=28)return ['DESCARGA','Reduce fatiga y mantén la técnica.'];if(d<=49)return ['PROGRESIÓN','Sigue mejorando tus marcas con control.'];if(d<=56)return ['DESCARGA','Semana de recuperación.'];if(d<=77)return ['CONSOLIDACIÓN','Afianza cargas y calidad de ejecución.'];if(d<=84)return ['EVALUACIÓN','Revisa tus marcas y sensaciones.'];return ['CIERRE','Revisa resultados y prepara el siguiente ciclo.']}
 function challengeDay(){let start=new Date(data.settings.startDate+'T00:00:00');let today=new Date();today.setHours(0,0,0,0);return Math.max(1,Math.min(90,Math.floor((today-start)/86400000)+1))}
-function renderHome(){let d=challengeDay(),p=phaseFor(d);document.getElementById('phase').textContent=p[0];document.getElementById('phaseText').textContent=p[1];document.getElementById('dayNumber').textContent='Día '+d;document.getElementById('challengeBar').style.width=(d/90*100)+'%';document.getElementById('percent').textContent=Math.round(d/90*100)+'%';document.getElementById('dateText').textContent=new Date().toLocaleDateString('es-ES',{day:'numeric',month:'short'});let m=data.measurements.at(-1);document.getElementById('homeWeight').textContent=m?.weight??'—';document.getElementById('homeWaist').textContent=m?.waist??'—';let n=data.sessions.length%3;document.getElementById('nextWorkout').innerHTML=`<div class="row between"><div><div class="eyebrow">SIGUIENTE SESIÓN</div><h3 style="margin:5px 0">${days[n].name}</h3><div class="small muted">${days[n].items.length} ejercicios · sin superseries</div></div><span class="pill">DÍA ${n+1}</span></div><button class="full" style="margin-top:14px" onclick="selectedDay=${n};show('train')">Ver rutina</button>`}
+
+function renderHome(){
+ let d=challengeDay(),p=phaseFor(d);
+ document.getElementById('phase').textContent=p[0];
+ document.getElementById('phaseText').textContent=p[1];
+ document.getElementById('dayNumber').textContent='Día '+d;
+ document.getElementById('challengeBar').style.width=(d/90*100)+'%';
+ document.getElementById('percent').textContent=Math.round(d/90*100)+'%';
+ document.getElementById('dateText').textContent=new Date().toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+
+ let m=data.measurements.at(-1);
+ document.getElementById('homeWeight').textContent=m?.weight??'—';
+ document.getElementById('homeWaist').textContent=m?.waist??'—';
+
+ let n=data.sessions.length%3;
+
+ let resume=session
+ ? `<div class="card hero">
+     <div class="day">SESIÓN EN CURSO</div>
+     <h3>${escapeHtml(days[session.day].name)}</h3>
+     <button class="full" onclick="show('session')">Volver al entrenamiento</button>
+    </div>`
+ : '';
+
+ document.getElementById('nextWorkout').innerHTML=
+ resume+
+ `<div class="row between">
+   <div>
+    <div class="eyebrow">SIGUIENTE SESIÓN</div>
+    <h3 style="margin:5px 0">${days[n].name}</h3>
+    <div class="small muted">${days[n].items.length} ejercicios · sin superseries</div>
+   </div>
+   <span class="pill">DÍA ${n+1}</span>
+  </div>
+  <button class="full" style="margin-top:14px" onclick="selectedDay=${n};show('train')">Ver rutina</button>`;
+}
+
 function renderRoutine(){document.getElementById('dayTabs').innerHTML=days.map((d,i)=>`<button class="${selectedDay===i?'selected':'unselected'}" onclick="selectedDay=${i};renderRoutine()">Día ${i+1}</button>`).join('');let d=days[selectedDay];document.getElementById('routineCard').innerHTML=`<div class="row between"><h2 style="margin:0">${d.name}</h2><span class="pill">${d.items.length} ejercicios</span></div>`+d.items.map((e,i)=>`<div class="exercise"><div class="row between"><h3>${escapeHtml(data.overrides[selectedDay+'-'+i]||e[0])}</h3><span class="pill">${e[1]} series</span></div><div class="small muted">${e[2]} reps · descanso ${e[3]}</div>${selectedDay===1&&i===3?'<div class="notice">Seguridad: usa esta variante solo si puedes sujetar firmemente la mancuerna entre los pies. Si no, sustitúyela por una variante segura.</div>':''}${selectedDay===2&&i===1?'<div class="small muted">Usa asistencia si no alcanzas 6 repeticiones.</div>':''}<button class="btn-secondary" style="padding:8px 10px;font-size:12px;margin-top:8px" onclick="renameExercise(${selectedDay},${i})">Cambiar nombre / variante</button></div>`).join('')}
 function renameExercise(d,i){let v=prompt('Nombre de ejercicio o variante (vacío para restaurar):',data.overrides[d+'-'+i]||days[d].items[i][0]);if(v===null)return;if(v.trim())data.overrides[d+'-'+i]=v.trim();else delete data.overrides[d+'-'+i];save();renderRoutine()}
 function startSession(){if(session&&!confirm('Ya tienes una sesión en curso. ¿Empezar otra y descartar la sesión actual?')){show('session');return}let d=days[selectedDay];session={id:crypto.randomUUID(),day:selectedDay,date:new Date().toISOString(),sets:d.items.map((e,i)=>({key:selectedDay+'-'+i,name:data.overrides[selectedDay+'-'+i]||e[0],order:i,rows:Array.from({length:e[1]},(_,j)=>({number:j+1,weight:'',reps:'',rir:'',done:false}))}))};data.activeSession=session;save();show('session')}
@@ -306,7 +342,12 @@ function renderSession(){
    </div>`;
   }).join('');
 }
+const timer=document.getElementById('restTimer');
+const exercises=document.getElementById('sessionExercises');
 
+if(timer&&exercises){
+ exercises.before(timer);
+}
 
 function updateSet(ei,ri,k,v){
  session.sets[ei].rows[ri][k]=v;
