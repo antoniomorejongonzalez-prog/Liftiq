@@ -124,8 +124,118 @@ function renderHome(){let d=challengeDay(),p=phaseFor(d);document.getElementById
 function renderRoutine(){document.getElementById('dayTabs').innerHTML=days.map((d,i)=>`<button class="${selectedDay===i?'selected':'unselected'}" onclick="selectedDay=${i};renderRoutine()">Día ${i+1}</button>`).join('');let d=days[selectedDay];document.getElementById('routineCard').innerHTML=`<div class="row between"><h2 style="margin:0">${d.name}</h2><span class="pill">${d.items.length} ejercicios</span></div>`+d.items.map((e,i)=>`<div class="exercise"><div class="row between"><h3>${escapeHtml(data.overrides[selectedDay+'-'+i]||e[0])}</h3><span class="pill">${e[1]} series</span></div><div class="small muted">${e[2]} reps · descanso ${e[3]}</div>${selectedDay===1&&i===3?'<div class="notice">Seguridad: usa esta variante solo si puedes sujetar firmemente la mancuerna entre los pies. Si no, sustitúyela por una variante segura.</div>':''}${selectedDay===2&&i===1?'<div class="small muted">Usa asistencia si no alcanzas 6 repeticiones.</div>':''}<button class="btn-secondary" style="padding:8px 10px;font-size:12px;margin-top:8px" onclick="renameExercise(${selectedDay},${i})">Cambiar nombre / variante</button></div>`).join('')}
 function renameExercise(d,i){let v=prompt('Nombre de ejercicio o variante (vacío para restaurar):',data.overrides[d+'-'+i]||days[d].items[i][0]);if(v===null)return;if(v.trim())data.overrides[d+'-'+i]=v.trim();else delete data.overrides[d+'-'+i];save();renderRoutine()}
 function startSession(){if(session&&!confirm('Ya tienes una sesión en curso. ¿Empezar otra y descartar la sesión actual?')){show('session');return}let d=days[selectedDay];session={id:crypto.randomUUID(),day:selectedDay,date:new Date().toISOString(),sets:d.items.map((e,i)=>({key:selectedDay+'-'+i,name:data.overrides[selectedDay+'-'+i]||e[0],order:i,rows:Array.from({length:e[1]},(_,j)=>({number:j+1,weight:'',reps:'',rir:'',done:false}))}))};data.activeSession=session;save();show('session')}
-function previousFor(key){for(let s of [...data.sessions].reverse()){let ex=s.sets.find(x=>x.key===key);if(ex){let completed=ex.rows.filter(r=>r.done);if(completed.length)return completed.map(r=>`${r.weight||'—'} kg × ${r.reps||'—'}`).join(' / ')}}return 'Sin registro anterior'}
-function renderSession(){if(!session){document.getElementById('sessionExercises').innerHTML='<div class="empty">No hay sesión activa.</div>';return}document.getElementById('sessionTitle').textContent=days[session.day].name;document.getElementById('sessionCount').textContent=session.sets.length+' ejercicios';document.getElementById('sessionExercises').innerHTML=session.sets.map((ex,ei)=>{let spec=days[session.day].items[ei];return `<div class="card"><div class="row between"><h3 style="margin:0">${escapeHtml(ex.name)}</h3><span class="pill">${spec[1]} × ${spec[2]}</span></div><div class="small muted" style="margin:7px 0">Última vez: ${escapeHtml(previousFor(ex.key))}</div><div class="sethead"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>✓</span></div>${ex.rows.map((r,ri)=>`<div class="setrow"><span class="small muted">${ri+1}</span><input type="number" step=".5" placeholder="kg" value="${r.weight}" onchange="updateSet(${ei},${ri},'weight',this.value)"><input type="number" placeholder="reps" value="${r.reps}" onchange="updateSet(${ei},${ri},'reps',this.value)"><input class="check" type="checkbox" ${r.done?'checked':''} onchange="updateSet(${ei},${ri},'done',this.checked)"></div><div class="small muted" style="margin-left:37px">RIR opcional: <input style="display:inline-block;width:60px;padding:5px" type="number" min="0" max="10" value="${r.rir}" onchange="updateSet(${ei},${ri},'rir',this.value)"></div>`).join('')}</div>`}).join('')}
+function previousFor(key){
+ for(let s of [...data.sessions].reverse()){
+  let ex=s.sets.find(x=>x.key===key);
+  if(ex){
+   let completed=ex.rows.filter(r=>r.done);
+   if(completed.length){
+    return completed.map(r=>
+     `${r.weight||'—'} kg × ${r.reps||'—'}`
+    ).join(' / ');
+   }
+  }
+ }
+ return 'Sin registro anterior';
+}
+
+function progressionHint(key,range){
+ let previous=null;
+
+ for(let s of [...data.sessions].reverse()){
+  let ex=s.sets.find(x=>x.key===key);
+  if(ex){
+   let rows=ex.rows.filter(r=>r.done);
+   if(rows.length){
+    previous={rows};
+    break;
+   }
+  }
+ }
+
+ if(!previous){
+  return 'Primera sesión: encuentra un peso adecuado y deja 2-3 repeticiones en reserva.';
+ }
+
+ let maxReps=Number(String(range).split('-').pop());
+ let allAtMax=previous.rows.every(r=>
+  Number(r.reps)>=maxReps
+ );
+
+ if(allAtMax){
+  return `La última vez completaste todas las series con ${maxReps} reps. Si la técnica fue buena, puedes aumentar la carga un 2,5-5%.`;
+ }
+
+ return 'Objetivo: mantén la carga e intenta conseguir alguna repetición más con buena técnica.';
+}
+
+function renderSession(){
+ if(!session){
+  document.getElementById('sessionExercises').innerHTML=
+   '<div class="empty">No hay sesión activa.</div>';
+  return;
+ }
+
+ document.getElementById('sessionTitle').textContent=
+  days[session.day].name;
+
+ document.getElementById('sessionCount').textContent=
+  session.sets.length+' ejercicios';
+
+ document.getElementById('sessionExercises').innerHTML=
+  session.sets.map((ex,ei)=>{
+   let spec=days[session.day].items[ei];
+
+   return `
+   <div class="card">
+    <div class="row between">
+     <h3 style="margin:0">${escapeHtml(ex.name)}</h3>
+     <span class="pill">${spec[1]} × ${spec[2]}</span>
+    </div>
+
+    <div class="notice" style="margin-top:12px">
+     <b>Última sesión:</b><br>
+     ${escapeHtml(previousFor(ex.key))}
+    </div>
+
+    <div class="notice">
+     <b>Objetivo de hoy:</b><br>
+     ${escapeHtml(progressionHint(ex.key,spec[2]))}
+    </div>
+
+    <div class="sethead">
+     <span>Serie</span>
+     <span>Peso kg</span>
+     <span>Reps</span>
+     <span>✓</span>
+    </div>
+
+    ${ex.rows.map((r,ri)=>`
+     <div class="setrow">
+      <span class="small muted">${ri+1}</span>
+      <input type="number" step=".5" placeholder="kg"
+       value="${r.weight}"
+       onchange="updateSet(${ei},${ri},'weight',this.value)">
+      <input type="number" placeholder="reps"
+       value="${r.reps}"
+       onchange="updateSet(${ei},${ri},'reps',this.value)">
+      <input class="check" type="checkbox"
+       ${r.done?'checked':''}
+       onchange="updateSet(${ei},${ri},'done',this.checked)">
+     </div>
+
+     <div class="small muted" style="margin-left:37px">
+      RIR opcional:
+      <input style="display:inline-block;width:60px;padding:5px"
+       type="number" min="0" max="10"
+       value="${r.rir}"
+       onchange="updateSet(${ei},${ri},'rir',this.value)">
+     </div>
+    `).join('')}
+   </div>`;
+  }).join('');
+}
+
 function updateSet(ei,ri,k,v){session.sets[ei].rows[ri][k]=k==='done'?v:v;data.activeSession=session;localStorage.setItem(KEY,JSON.stringify(data))}
 function finishSession(){if(!session)return;let count=session.sets.reduce((n,e)=>n+e.rows.filter(r=>r.done).length,0);if(!count){alert('Marca al menos una serie como completada antes de finalizar.');return}session.completedAt=new Date().toISOString();data.sessions.push(session);data.activeSession=null;session=null;save();toast('Sesión guardada en este iPhone');show('history')}
 function addMeasurement(){let date=document.getElementById('measureDate').value,weight=document.getElementById('measureWeight').value,waist=document.getElementById('measureWaist').value;if(!date||(!weight&&!waist)){alert('Introduce fecha y al menos peso o cintura.');return}data.measurements.push({date,weight:weight?Number(weight):null,waist:waist?Number(waist):null});data.measurements.sort((a,b)=>a.date.localeCompare(b.date));save();document.getElementById('measureWeight').value='';document.getElementById('measureWaist').value='';renderMeasurements();toast('Medición guardada')}
