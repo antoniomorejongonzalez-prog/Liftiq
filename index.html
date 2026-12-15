@@ -849,7 +849,41 @@ function renderStrengthChart(key){
 function renderSettings(){let s=data.settings;for(let [id,k] of [['startDate','startDate'],['goal','goal'],['height','height'],['startWeight','startWeight'],['targetWeight','targetWeight']])document.getElementById(id).value=s[k]??'';document.getElementById('timerEnabled').checked=!!s.timer;document.getElementById('weekdayChoices').innerHTML=weekdays.map((d,i)=>`<label class="row" style="gap:7px"><input type="checkbox" value="${i}" ${s.trainingDays.includes(i)?'checked':''}> ${d}</label>`).join('')}
 function saveSettings(){let s=data.settings;s.startDate=document.getElementById('startDate').value||s.startDate;s.goal=document.getElementById('goal').value;s.height=Number(document.getElementById('height').value)||null;s.startWeight=Number(document.getElementById('startWeight').value)||null;s.targetWeight=Number(document.getElementById('targetWeight').value)||null;s.timer=document.getElementById('timerEnabled').checked;s.trainingDays=[...document.querySelectorAll('#weekdayChoices input:checked')].map(x=>Number(x.value));save();toast('Ajustes guardados')}
 function exportBackup(){let blob=new Blob([JSON.stringify({app:'LiftIQ',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liftiq-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Copia de seguridad exportada')}
-function importBackup(){let f=document.getElementById('backupFile').files[0];if(!f){alert('Selecciona un archivo JSON.');return}let r=new FileReader();r.onload=()=>{try{let b=JSON.parse(r.result);let d=b.data||b;if(!d.settings||!Array.isArray(d.sessions)||!Array.isArray(d.measurements))throw Error();if(!confirm('La importación sustituirá los datos actuales de este dispositivo. ¿Continuar?'))return;data=d;session=data.activeSession||null;save();renderSettings();toast('Copia restaurada')}catch{alert('El archivo no parece una copia válida de LiftIQ.')}};r.readAsText(f)}
+function importBackup(){
+ let f=document.getElementById('backupFile').files[0];
+ if(!f){
+  alert('Selecciona un archivo JSON.');
+  return;
+ }
+
+ let r=new FileReader();
+
+ r.onload=()=>{
+  try{
+   let b=JSON.parse(r.result);
+   let d=b.data||b;
+
+   if(!d.settings||
+      !Array.isArray(d.sessions)||
+      !Array.isArray(d.measurements)){
+    throw Error();
+   }
+
+   if(!confirm('La importación sustituirá los datos actuales de este dispositivo. ¿Continuar?'))return;
+
+   data=d;
+   session=data.activeSession||null;
+   save();
+   renderSettings();
+   toast('Copia restaurada');
+
+  }catch{
+   alert('El archivo no parece una copia válida de LiftIQ.');
+  }
+ };
+
+ r.readAsText(f);
+}
 function clearData(){if(confirm('¿Borrar todos los datos guardados en este dispositivo? Esta acción no se puede deshacer.')){data=fresh();session=null;save();show('home');toast('Datos borrados')}}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 renderHome();renderRoutine();if(session){/* keep active session available */}
