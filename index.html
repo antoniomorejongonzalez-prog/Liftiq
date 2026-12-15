@@ -748,9 +748,104 @@ function getChange(key,unit){
 
   return sign+diff.toFixed(1)+' '+unit;
 }
+function renderStrengthChart(key){
+ const container=document.getElementById('strengthChart');
+ if(!container)return;
 
+ const history=data.sessions
+  .map(s=>{
+   const ex=s.sets.find(e=>(e.key||e.name)===key);
+   if(!ex)return null;
 
+   const rows=ex.rows.filter(r=>
+    r.done&&Number(r.weight)>0&&Number(r.reps)>0
+   );
 
+   if(!rows.length)return null;
+
+   const best=Math.max(...rows.map(r=>
+    Number(r.weight)*(1+Number(r.reps)/30)
+   ));
+
+   return {
+    date:s.date,
+    weight:best
+   };
+  })
+  .filter(Boolean);
+
+ if(!history.length){
+  container.innerHTML=
+   '<div class="empty">Todavía no hay marcas válidas.</div>';
+  return;
+ }
+
+ const first=history[0].weight;
+ const last=history[history.length-1].weight;
+ const change=last-first;
+ const sign=change>0?'+':'';
+
+ const min=Math.min(...history.map(x=>x.weight));
+ const max=Math.max(...history.map(x=>x.weight));
+ const range=Math.max(max-min,1);
+
+ const points=history.map((x,i)=>{
+  const px=history.length===1?160:15+i*290/(history.length-1);
+  const py=105-((x.weight-min)/range)*85;
+  return `${px},${py}`;
+ }).join(' ');
+
+ const circles=history.map((x,i)=>{
+  const px=history.length===1?160:15+i*290/(history.length-1);
+  const py=105-((x.weight-min)/range)*85;
+  return `<circle cx="${px}" cy="${py}" r="5" fill="#b7f36b"/>`;
+ }).join('');
+
+ container.innerHTML=`
+  <div class="grid2" style="margin-top:16px">
+   <div class="card">
+    <div class="small muted">Primera marca</div>
+    <div class="stat">${first.toFixed(1)} kg</div>
+   </div>
+   <div class="card">
+    <div class="small muted">Última marca</div>
+    <div class="stat">${last.toFixed(1)} kg</div>
+   </div>
+  </div>
+
+  <div class="notice">
+   ${history.length>1
+    ?'Cambio estimado de fuerza: '+sign+change.toFixed(1)+' kg'
+    :'Primera marca registrada. Seguiremos tu evolución.'}
+  </div>
+
+  <svg viewBox="0 0 320 125"
+   style="width:100%;height:auto">
+   <line x1="10" y1="105" x2="310" y2="105"
+    stroke="#354039"/>
+   <polyline points="${points}"
+    fill="none" stroke="#b7f36b"
+    stroke-width="3" stroke-linecap="round"
+    stroke-linejoin="round"/>
+   ${circles}
+  </svg>
+
+  <div class="small muted">
+   Fuerza estimada mediante fórmula Epley (1RM).
+   No es una medición real de levantamiento máximo.
+  </div>
+
+  <div class="section-title">Registros por sesión</div>
+  ${history.map(x=>`
+   <div class="record row between">
+    <span class="small muted">
+     ${new Date(x.date).toLocaleDateString('es-ES')}
+    </span>
+    <b>${x.weight.toFixed(1)} kg</b>
+   </div>
+  `).join('')}
+ `;
+}
 function renderSettings(){let s=data.settings;for(let [id,k] of [['startDate','startDate'],['goal','goal'],['height','height'],['startWeight','startWeight'],['targetWeight','targetWeight']])document.getElementById(id).value=s[k]??'';document.getElementById('timerEnabled').checked=!!s.timer;document.getElementById('weekdayChoices').innerHTML=weekdays.map((d,i)=>`<label class="row" style="gap:7px"><input type="checkbox" value="${i}" ${s.trainingDays.includes(i)?'checked':''}> ${d}</label>`).join('')}
 function saveSettings(){let s=data.settings;s.startDate=document.getElementById('startDate').value||s.startDate;s.goal=document.getElementById('goal').value;s.height=Number(document.getElementById('height').value)||null;s.startWeight=Number(document.getElementById('startWeight').value)||null;s.targetWeight=Number(document.getElementById('targetWeight').value)||null;s.timer=document.getElementById('timerEnabled').checked;s.trainingDays=[...document.querySelectorAll('#weekdayChoices input:checked')].map(x=>Number(x.value));save();toast('Ajustes guardados')}
 function exportBackup(){let blob=new Blob([JSON.stringify({app:'LiftIQ',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liftiq-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Copia de seguridad exportada')}
