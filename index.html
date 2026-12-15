@@ -699,8 +699,35 @@ function renderHistory(){
   }).join('')
  :'<div class="empty">Tus entrenamientos aparecerán aquí.</div>';
 
- list.innerHTML=statsHtml+recordsHtml+sessionsHtml;
-}
+  const exercises=[...new Map(
+  data.sessions.flatMap(s=>s.sets.map(e=>[
+   e.key||e.name,
+   {key:e.key||e.name,name:e.name}
+  ]))
+ ).values()];
+
+ const strengthHtml=`
+ <div class="section-title">📈 Evolución de fuerza</div>
+ <div class="record">
+  ${exercises.length?`
+   <label>Selecciona un ejercicio</label>
+   <select id="strengthExercise"
+    onchange="renderStrengthChart(this.value)">
+    ${exercises.map(e=>`
+     <option value="${escapeHtml(e.key)}">
+      ${escapeHtml(e.name)}
+     </option>
+    `).join('')}
+   </select>
+   <div id="strengthChart"></div>
+  `:'<div class="empty">Completa entrenamientos para ver tu evolución de fuerza.</div>'}
+ </div>`;
+
+ list.innerHTML=statsHtml+strengthHtml+recordsHtml+sessionsHtml;
+
+ if(exercises.length){
+  renderStrengthChart(exercises[0].key);
+ }
 function getChange(key,unit){
   const valid=measurements.filter(m=>
    m[key]!==null&&m[key]!==undefined&&
