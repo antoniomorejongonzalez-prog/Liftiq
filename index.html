@@ -729,26 +729,6 @@ function renderHistory(){
   renderStrengthChart(exercises[0].key);
  }
 }
-function getChange(key,unit){
-  const valid=measurements.filter(m=>
-   m[key]!==null&&m[key]!==undefined&&
-   Number.isFinite(Number(m[key]))
-  );
-
-  if(valid.length===0)return 'Sin datos';
-
-  const first=Number(valid[0][key]);
-  const last=Number(valid[valid.length-1][key]);
-
-  if(valid.length===1){
-   return last.toFixed(1)+' '+unit+' · primera medición';
-  }
-
-  const diff=last-first;
-  const sign=diff>0?'+':'';
-
-  return sign+diff.toFixed(1)+' '+unit;
-}
 function renderStrengthChart(key){
  const container=document.getElementById('strengthChart');
  if(!container)return;
@@ -846,7 +826,6 @@ function renderStrengthChart(key){
    </div>
   `).join('')}
  `;
-}
 }
 function renderSettings(){let s=data.settings;for(let [id,k] of [['startDate','startDate'],['goal','goal'],['height','height'],['startWeight','startWeight'],['targetWeight','targetWeight']])document.getElementById(id).value=s[k]??'';document.getElementById('timerEnabled').checked=!!s.timer;document.getElementById('weekdayChoices').innerHTML=weekdays.map((d,i)=>`<label class="row" style="gap:7px"><input type="checkbox" value="${i}" ${s.trainingDays.includes(i)?'checked':''}> ${d}</label>`).join('')}
 function saveSettings(){let s=data.settings;s.startDate=document.getElementById('startDate').value||s.startDate;s.goal=document.getElementById('goal').value;s.height=Number(document.getElementById('height').value)||null;s.startWeight=Number(document.getElementById('startWeight').value)||null;s.targetWeight=Number(document.getElementById('targetWeight').value)||null;s.timer=document.getElementById('timerEnabled').checked;s.trainingDays=[...document.querySelectorAll('#weekdayChoices input:checked')].map(x=>Number(x.value));save();toast('Ajustes guardados')}
